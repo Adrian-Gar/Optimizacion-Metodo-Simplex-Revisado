@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simplex Revisado · Dual · Holguras complementarias</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <span class="logo">Σ</span>
+      <div>
+        <h1>Método Simplex Revisado</h1>
+        <p>Dos fases · Modelo dual · Holguras complementarias · Interpretación económica</p>
+      </div>
+    </div>
+    <div class="seg" id="formato" title="Formato de los números">
+      <button data-v="frac" class="activo">Fracciones</button>
+      <button data-v="dec">Decimales</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ───────────── EDITOR DEL MODELO ───────────── -->
+    <section class="tarjeta" id="editor">
+      <div class="editor-cab">
+        <h2><span class="num-paso">1</span> Modelo de programación lineal</h2>
+        <div class="controles">
+          <div class="seg" id="tipo">
+            <button data-v="max" class="activo">Maximizar</button>
+            <button data-v="min">Minimizar</button>
+          </div>
+          <div class="contador">
+            <span>Variables</span>
+            <button data-k="n" data-d="-1" aria-label="Quitar variable">−</button>
+            <b id="cnt-n">2</b>
+            <button data-k="n" data-d="1" aria-label="Agregar variable">+</button>
+          </div>
+          <div class="contador">
+            <span>Restricciones</span>
+            <button data-k="m" data-d="-1" aria-label="Quitar restricción">−</button>
+            <b id="cnt-m">3</b>
+            <button data-k="m" data-d="1" aria-label="Agregar restricción">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="herramientas">
+        <select id="ejemplos"><option value="">📂 Cargar un ejemplo…</option></select>
+        <label class="boton sec chico">📄 Abrir .txt<input type="file" id="archivo" accept=".txt,text/plain" hidden></label>
+        <button id="descargar" class="boton sec chico">💾 Guardar .txt</button>
+        <button id="limpiar" class="boton sec chico">🧹 Limpiar</button>
+      </div>
+
+      <div class="editor-cuerpo">
+        <div class="grid-wrap"><table id="grid"></table></div>
+        <div class="vista-previa">
+          <div class="vp-titulo">Vista previa</div>
+          <div id="preview" class="modelo-texto"></div>
+        </div>
+      </div>
+      <p class="ayuda">Acepta enteros, decimales (<code>2.5</code>) y fracciones (<code>1/3</code>). Las celdas vacías cuentan como 0.
+        <kbd>Enter</kbd> pasa a la siguiente celda.</p>
+
+      <div id="error" class="alerta error" hidden></div>
+
+      <div class="botones-resolver">
+        <button id="btn-pasos" class="boton prim grande">▶ Resolver iteración por iteración</button>
+        <button id="btn-directo" class="boton grande">⏭ Resolver directo (resultado final)</button>
+      </div>
+    </section>
+
+    <!-- ───────────── RESULTADOS ───────────── -->
+    <section id="resultados" hidden>
+      <div id="aviso-sucio" class="alerta aviso" hidden>
+        Modificaste el modelo después de resolverlo. Vuelve a presionar <b>Resolver</b> para actualizar los resultados.
+      </div>
+      <nav class="tabs" id="tabs">
+        <button data-tab="estandar">① Forma estándar</button>
+        <button data-tab="iter">② Iteraciones</button>
+        <button data-tab="resultado">③ Resultado</button>
+        <button data-tab="dual">④ Modelo dual</button>
+        <button data-tab="holguras">⑤ Holguras complementarias</button>
+        <button data-tab="interp">⑥ Interpretación económica</button>
+      </nav>
+      <div class="panel" id="panel-estandar"></div>
+      <div class="panel" id="panel-iter"></div>
+      <div class="panel" id="panel-resultado"></div>
+      <div class="panel" id="panel-dual"></div>
+      <div class="panel" id="panel-holguras"></div>
+      <div class="panel" id="panel-interp"></div>
+    </section>
+  </main>
+
+  <footer>Simplex revisado con fracciones exactas · Optimización</footer>
+  <script src="app.js"></script>
+</body>
+</html>

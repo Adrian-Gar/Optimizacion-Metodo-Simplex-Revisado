@@ -1,0 +1,6 @@
+# 9. Restricciones de igualdad redundantes (una es combinación de otra)
+min
+1 2 3
+1 1 1 = 6
+2 2 2 = 12
+1 0 1 >= 2

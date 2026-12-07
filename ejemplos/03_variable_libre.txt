@@ -1,0 +1,7 @@
+# 3. Variable libre y lado derecho negativo
+max
+2 1 -1
+1 1 1 <= 10
+1 -1 0 >= -2
+0 1 1 = 4
+vars: >=0 >=0 libre

@@ -1,0 +1,7 @@
+# 10. Producción con 3 productos y 3 recursos
+max
+60 30 20
+8 6 1 <= 48
+4 2 1.5 <= 20
+2 1.5 0.5 <= 8
+nombres: escritorios mesas sillas

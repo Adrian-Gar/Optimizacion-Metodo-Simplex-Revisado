@@ -1,0 +1,6 @@
+# 2. Minimizar con restricciones mixtas (≤, =, ≥) — usa Fase 1
+min
+0.4 0.5
+0.3 0.1 <= 2.7
+0.5 0.5 = 6
+0.6 0.4 >= 6

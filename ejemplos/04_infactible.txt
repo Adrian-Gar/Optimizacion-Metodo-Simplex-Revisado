@@ -1,0 +1,5 @@
+# 4. Modelo infactible (restricciones contradictorias)
+max
+1 1
+1 1 <= 2
+1 1 >= 5
