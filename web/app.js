@@ -63,7 +63,8 @@ const esCero = (s) => aNum(s) === 0;
 const SIMB = { "<=": "≤", ">=": "≥", "=": "=" };
 const TIPO_TXT = { ">=0": "≥ 0", "<=0": "≤ 0", libre: "libre" };
 
-const RE_NUM = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d{1,2})?(\/[+-]?\d+)?$/;
+// "a" o "a/b"; a y b pueden ser enteros, decimales o con exponente (igual que num() en Python)
+const RE_NUM = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d{1,2})?(\/[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d{1,2})?)?$/;
 function numValido(s) {
   s = String(s).trim();
   if (s === "") return true;
@@ -626,6 +627,7 @@ function pintarIteraciones() {
       chips.append(el("span", { class: "separador-fase" }, r.fase === "FASE 1" ? "Fase 1 (Σ artificiales):" : `Fase 2 (${nombreObj}):`));
       faseAnt = r.fase;
     }
+    if (r.omitidas) chips.append(el("span", { class: "separador-fase" }, `… ${r.omitidas} omitidas …`));
     chips.append(el("button", {
       class: "chip-paso " + (r.fase === "FASE 1" ? "f1" : "f2") + (k === idx ? " activo" : ""),
       onclick: () => { pararReproduccion(); irPaso(k); },
@@ -658,6 +660,9 @@ function pintarIteraciones() {
 
   const avisoCiclaje = rec.ciclaje
     ? el("div", { class: "alerta aviso", style: "margin:0 0 12px" }, "⚠ CICLAJE DETECTADO: esta base ya había aparecido en una iteración anterior (pivotes degenerados). A partir de aquí se usa la regla de Bland (entra y sale la variable de menor índice), que garantiza que el simplex termine.")
+    : null;
+  const avisoOmitidas = rec.omitidas
+    ? el("div", { class: "alerta aviso", style: "margin:0 0 12px" }, `Este modelo necesitó demasiadas iteraciones para mostrarlas todas: se omitieron las ${rec.omitidas} iteraciones anteriores a esta (sí se calcularon). B⁻¹ viene de multiplicar todas las matrices E intermedias.`)
     : null;
   const r = rec.fila_pivote;
   // tabla de la base
@@ -712,7 +717,7 @@ function pintarIteraciones() {
         el("div", { class: "nm" }, nm), el("div", { class: "v" }, fmt(rec.x[j])))))));
   }
 
-  panel.replaceChildren(...[cab, chips, avisoCiclaje, decision].filter(Boolean), el("div", { class: "rejilla", style: "margin-top:14px" }, tarjetas),
+  panel.replaceChildren(...[cab, chips, avisoCiclaje, avisoOmitidas, decision].filter(Boolean), el("div", { class: "rejilla", style: "margin-top:14px" }, tarjetas),
     el("p", { class: "nota" }, "Atajos: ← → para moverte entre iteraciones, Inicio / Fin para ir al principio o al final."));
 }
 

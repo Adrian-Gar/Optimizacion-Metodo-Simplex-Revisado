@@ -28,7 +28,7 @@ EJEMPLOS = os.path.join(DIR, "ejemplos")
 
 MAX_VARIABLES = 15
 MAX_RESTRICCIONES = 15
-TIEMPO_LIMITE = 20          # segundos
+TIEMPO_LIMITE = 60          # segundos (Klee-Minty con 15 variables: 32 767 iteraciones, ~25 s)
 MAX_CUERPO = 200_000        # bytes de la petición
 
 _pool = concurrent.futures.ThreadPoolExecutor(max_workers=4)

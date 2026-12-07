@@ -45,6 +45,14 @@ except Exception:
 # ═════════════════════════════════════════════════════════════════════════
 MODO_DECIMAL = False
 
+# Límite de iteraciones por fase. La regla de Dantzig puede necesitar 2^n - 1
+# iteraciones (cubo de Klee-Minty): con 15 variables son 32 767.
+MAX_ITER = 100_000
+# Cuántas iteraciones se guardan en el registro (para la interfaz web). Pasado
+# este número se sigue calculando, pero solo se conserva el inicio de cada fase
+# y la última iteración; las intermedias se cuentan en "omitidas".
+MAX_REGISTRO = 500
+
 
 def fmt(x):
     """Convierte un número a texto (fracción exacta o decimal)."""
@@ -107,16 +115,40 @@ def imprimir_tabla(encabezados, filas, sangria="     "):
 #  Álgebra lineal básica (con fracciones)
 # ═════════════════════════════════════════════════════════════════════════
 def matvec(M, v):
-    return [sum(a * b for a, b in zip(f, v)) for f in M]
+    # Se saltan los ceros: con fracciones exactas cada multiplicación cuesta caro.
+    return [sum((a * b for a, b in zip(f, v) if a and b), F(0)) for f in M]
 
 
 def vecmat(v, M):
-    return [sum(v[i] * M[i][j] for i in range(len(v))) for j in range(len(M[0]))]
+    salida = [F(0)] * len(M[0])
+    for vi, fila in zip(v, M):
+        if vi:
+            salida = [s + vi * x if x else s for s, x in zip(salida, fila)]
+    return salida
 
 
 def matmul(A, B):
     return [[sum(A[i][k] * B[k][j] for k in range(len(B))) for j in range(len(B[0]))]
             for i in range(len(A))]
+
+
+def por_elemental(E, r, M):
+    """
+    Calcula E · M cuando E es la identidad con la columna r cambiada (matriz elemental).
+    Da exactamente lo mismo que matmul(E, M), pero en O(m²) en vez de O(m³):
+    fila_i(E·M) = fila_i(M) + E[i][r]·fila_r(M)  (i ≠ r),   fila_r(E·M) = E[r][r]·fila_r(M).
+    """
+    fila_r = M[r]
+    salida = []
+    for i, fila in enumerate(M):
+        e = E[i][r]
+        if i == r:
+            salida.append([e * x for x in fila_r])
+        elif e == 0:
+            salida.append(list(fila))
+        else:
+            salida.append([a + e * x for a, x in zip(fila, fila_r)])
+    return salida
 
 
 def columna(A, j):
@@ -297,7 +329,7 @@ class Control:
 #  Núcleo: Simplex Revisado
 # ═════════════════════════════════════════════════════════════════════════
 def simplex_revisado(A, b, c, base, B_inv, permitidas, nombres, ctl, fase, nombre_obj, signo_obj,
-                     registro=None, max_iter=1000):
+                     registro=None, max_iter=MAX_ITER):
     """
     Maximiza c·x sobre {Ax = b, x >= 0} partiendo de la base `base` con inversa `B_inv`.
     signo_obj convierte el valor interno al que se muestra (p. ej. W = -(max -W)).
@@ -307,13 +339,17 @@ def simplex_revisado(A, b, c, base, B_inv, permitidas, nombres, ctl, fase, nombr
     it = 0
     vistas = set()          # bases ya visitadas (para detectar ciclaje)
     bland = False
+    # Columnas de A guardadas solo con sus entradas distintas de cero: (fila, valor).
+    # Las holguras/excesos/artificiales tienen una sola, así π·a_j y B^-1·a_j son mucho más rápidos.
+    cols = [[(i, A[i][j]) for i in range(m) if A[i][j] != 0] for j in range(N)]
     while True:
         XB = matvec(B_inv, b)
         cB = [c[k] for k in base]
         pi = vecmat(cB, B_inv)
         z_int = sum(x * y for x, y in zip(cB, XB))
-        no_basicas = [j for j in range(N) if j not in base and permitidas[j]]
-        red = {j: sum(pi[i] * A[i][j] for i in range(m)) - c[j] for j in no_basicas}
+        en_base = set(base)
+        no_basicas = [j for j in range(N) if j not in en_base and permitidas[j]]
+        red = {j: sum(pi[i] * a for i, a in cols[j]) - c[j] for j in no_basicas}
         nb = [nombres[k] for k in base]
         rec = {}
         if registro is not None:
@@ -323,7 +359,16 @@ def simplex_revisado(A, b, c, base, B_inv, permitidas, nombres, ctl, fase, nombr
             rec = dict(fase=fase, it=it, base=list(nb), B=[[A[i][kk] for kk in base] for i in range(m)],
                        B_inv=[list(f) for f in B_inv], XB=XB, cB=cB, z=signo_obj * z_int, pi=pi,
                        red=[[nombres[j], red[j]] for j in no_basicas], xcol=xcol, estado="continua")
-            registro.append(rec)
+            ultimo = registro[-1] if registro else None
+            if it > 0 and len(registro) >= MAX_REGISTRO and ultimo.get("cola") and ultimo["fase"] == fase:
+                # Registro lleno: la iteración anterior se reemplaza y se cuenta como omitida
+                rec.update(cola=True, omitidas=ultimo["omitidas"] + 1)
+                registro[-1] = rec
+            elif it > 0 and len(registro) >= MAX_REGISTRO:
+                rec.update(cola=True, omitidas=0)
+                registro.append(rec)
+            else:
+                registro.append(rec)
 
         if ctl.mostrar:
             titulo(f"{fase}  ·  ITERACIÓN {it}", "─")
@@ -359,7 +404,7 @@ def simplex_revisado(A, b, c, base, B_inv, permitidas, nombres, ctl, fase, nombr
                 print("\n     ⚠ CICLAJE DETECTADO: esta base ya había aparecido. Se cambia a la regla de Bland.")
         vistas.add(clave)
         k = min(candidatos) if bland else min(candidatos, key=lambda j: (red[j], j))
-        alfa = matvec(B_inv, columna(A, k))
+        alfa = [sum(fila[i] * a for i, a in cols[k]) for fila in B_inv]   # B^-1·a_k
         rec.update(entra=nombres[k], alfa=alfa, razones=[], regla="Bland" if bland else "Dantzig")
         if ctl.mostrar:
             regla_txt = "regla de Bland: el de menor índice" if bland else "el más negativo"
@@ -396,7 +441,7 @@ def simplex_revisado(A, b, c, base, B_inv, permitidas, nombres, ctl, fase, nombr
             print("\n     Matriz elemental E (columna pivote: 1/α_r y -α_i/α_r):")
             imprimir_matriz(E)
             print("     Nueva B^-1 = E · B^-1")
-        B_inv = matmul(E, B_inv)
+        B_inv = por_elemental(E, r, B_inv)
         base[r] = k
         it += 1
         if it > max_iter:
@@ -446,7 +491,7 @@ def resolver(mod, ctl, nombre_obj="Z", mostrar_fe=True, registro=None):
                         notas.append(nota)
                         if ctl.mostrar:
                             print("\n     " + nota)
-                        B_inv = matmul(E, B_inv)
+                        B_inv = por_elemental(E, r, B_inv)
                         base[r] = j
                         break
                 else:
@@ -732,12 +777,15 @@ def num(t):
         raise ValueError("hay un valor vacío")
     if len(t) > 25:
         raise ValueError(f"el número '{t[:25]}…' es demasiado largo")
-    if not re.fullmatch(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d{1,2})?(/[+-]?\d+)?", t):
+    # Un número es "a" o "a/b", donde a y b pueden ser enteros, decimales o con exponente
+    # (Fraction("1.5/2") falla, por eso cada parte se convierte por separado).
+    parte = r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d{1,2})?"
+    if not re.fullmatch(rf"{parte}(/{parte})?", t):
         raise ValueError(f"'{t}' no es un número válido (usa enteros, decimales como 2.5 o fracciones como 1/3)")
-    try:
-        return F(t)
-    except ZeroDivisionError:
+    numerador, _, denominador = t.partition("/")
+    if denominador and F(denominador) == 0:
         raise ValueError(f"'{t}' divide entre cero")
+    return F(numerador) / F(denominador) if denominador else F(numerador)
 
 
 def numeros(texto, cantidad=None):
